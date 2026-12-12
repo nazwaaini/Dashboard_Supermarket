@@ -517,6 +517,7 @@ def get_item_emoji(item_name: str) -> str:
         (["TOY", "GAME", "PLAY", "DOLLY"], "🧸"),
         (["CARD", "PAPER", "NOTE", "WRAP", "PENCIL", "PEN"], "📝"),
         (["TIN", "JAR"], "🥫"),
+        (["HERB", "PLANT", "POT"], "🌿"),
         (["FLOWER", "ROSE", "GARDEN"], "🌷"),
         (["PLATE", "BOWL", "DISH", "SPOON"], "🍽️"),
         (["SIGN", "FRAME", "CLOCK"], "🖼️"),
@@ -1077,14 +1078,25 @@ elif page == PAGES[2]:
                 "Urutkan paket berdasarkan",
                 ["Paling sering dibeli bersama", "Peluang ikut dibeli tertinggi", "Hubungan paling kuat (lift)", "Harga paket tertinggi"],
             )
-            keyword = c2.text_input("Cari produk dalam paket", placeholder="mis. LUNCH BAG, TEACUP, HEART…")
+            prod_count = {}
+            for items in bundles["items"]:
+                for i in items:
+                    prod_count[i] = prod_count.get(i, 0) + 1
+            ALL_PRODUCTS = "Semua produk"
+            prod_options = [ALL_PRODUCTS] + sorted(prod_count, key=lambda i: (-prod_count[i], i))
+            chosen_product = c2.selectbox(
+                "Pilih produk dalam paket",
+                prod_options,
+                key=f"bundle_product_{scope}",
+                format_func=lambda i: i if i == ALL_PRODUCTS else f"{get_item_emoji(i)} {i.title()}  ·  {prod_count[i]} paket",
+                help="Ketik untuk mencari nama produk. Pilih 'Semua produk' untuk menampilkan seluruh paket.",
+            )
             top_k = c3.selectbox("Tampilkan", [6, 9, 12, 24], index=1)
             only_unique = c4.toggle("Hanya paket khas segmen", value=False, disabled=(scope == "global"))
 
         view = bundles.copy()
-        if keyword.strip():
-            kw = keyword.strip().upper()
-            view = view[np.array([any(kw in i.upper() for i in items) for items in view["items"]], dtype=bool)]
+        if chosen_product != ALL_PRODUCTS:
+            view = view[np.array([chosen_product in items for items in view["items"]], dtype=bool)]
         if only_unique and scope != "global":
             view = view[np.array([not segments_with_bundle(k, scope) for k in view["key"]], dtype=bool)]
         sort_cols = {
