@@ -8,7 +8,6 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-import joblib
 import numpy as np
 import pandas as pd
 import plotly.express as px
@@ -265,6 +264,48 @@ div[data-testid="stAlert"] { border-radius:14px; }
 .footer { margin-top:40px; border-radius:22px; background:#6E1419; color:rgba(255,255,255,.8); padding:26px 30px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; font-size:.82rem; }
 .footer b { color:#FFFFFF; font-size:1rem; }
 
+
+/* --- bundle cards --- */
+.bundle-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:18px; margin-top:6px; }
+.bundle { background:#FFFFFF; border:1px solid var(--line); border-radius:22px; padding:18px 18px 16px 18px; box-shadow:0 8px 24px rgba(60,20,20,.06); display:flex; flex-direction:column; gap:12px; transition:transform .15s ease, box-shadow .15s ease; }
+.bundle:hover { transform:translateY(-3px); box-shadow:0 16px 34px rgba(60,20,20,.11); }
+.bhead { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.brank { white-space:nowrap; flex-shrink:0; background:linear-gradient(135deg,#D2353D,#8E1B22); color:#FFFFFF; font-weight:800; font-size:.72rem; letter-spacing:1px; padding:6px 11px; border-radius:999px; }
+.bbadge { font-size:.7rem; font-weight:700; padding:5px 10px; border-radius:999px; text-align:right; }
+.bbadge.unique { background:#FFF6E0; color:#A86F00; }
+.bbadge.shared { background:#F3ECEA; color:#6B7380; }
+.bitems { display:flex; flex-direction:column; gap:7px; }
+.bitem { display:flex; align-items:center; gap:10px; background:#FBF7F4; border-radius:12px; padding:8px 10px; }
+.bemoji { width:34px; height:34px; border-radius:10px; background:#FFFFFF; display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0; }
+.bname { font-weight:700; font-size:.86rem; color:var(--ink); line-height:1.3; flex:1; }
+.bprice { font-size:.8rem; color:var(--muted); font-weight:700; }
+.btotal { display:flex; justify-content:space-between; align-items:center; border-top:1px dashed #EBC2C4; padding-top:10px; font-size:.82rem; color:var(--muted); font-weight:600; }
+.btotal b { font-size:1.15rem; color:#8E1B22; }
+.bstats { display:grid; grid-template-columns:repeat(3,1fr); background:#FCEBEA; border-radius:14px; }
+.bstats div { text-align:center; padding:10px 4px; }
+.bstats b { display:block; font-size:1.15rem; color:#8E1B22; font-weight:800; }
+.bstats span { font-size:.66rem; color:var(--muted); font-weight:600; line-height:1.25; display:block; }
+.binsight { font-size:.82rem; color:var(--ink); line-height:1.5; }
+.bidea { font-size:.8rem; color:#6E4A00; background:#FFF6E0; border-radius:12px; padding:9px 11px; line-height:1.5; }
+.strategy { border-radius:22px; padding:22px 24px; display:grid; grid-template-columns: 1.3fr 1fr; gap:22px; align-items:center; border:1px solid var(--line); margin:6px 0 8px 0; }
+.strategy h3 { margin:4px 0 6px 0; font-size:1.35rem; }
+.strategy .goal { font-size:.9rem; color:var(--ink); margin:8px 0 4px 0; }
+.strategy .mech { font-size:.86rem; color:var(--muted); }
+.mini-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.mini-kpis div { background:#FFFFFF; border-radius:16px; padding:14px 10px; text-align:center; }
+.mini-kpis b { display:block; font-size:1.45rem; color:#8E1B22; font-weight:800; }
+.mini-kpis span { font-size:.72rem; color:var(--muted); font-weight:600; }
+.partner-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:16px; }
+.partner { background:#FFFFFF; border:1px solid var(--line); border-radius:20px; padding:18px; box-shadow:0 6px 20px rgba(60,20,20,.04); }
+.partner h4 { margin:0 0 2px 0; font-size:1rem; }
+.prow { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); }
+.prow:first-of-type { border-top:0; }
+.prow .pn { flex:1; font-size:.84rem; font-weight:700; color:var(--ink); line-height:1.35; }
+.prow .pm { font-size:.74rem; color:var(--muted); text-align:right; line-height:1.4; white-space:nowrap; }
+.prow .pm b { color:#8E1B22; }
+.empty-note { color:var(--muted); font-size:.84rem; padding:10px 0; }
+@media (max-width: 900px) { .strategy, .partner-grid { grid-template-columns:1fr; } }
+
 @media (max-width: 900px) {
 .hero { grid-template-columns:1fr; padding:30px 26px; }
 .hero h1 { font-size:1.9rem; }
@@ -298,11 +339,6 @@ def read_csv_file(path_string: str) -> pd.DataFrame:
     return pd.read_csv(path_string)
 
 
-@st.cache_resource(show_spinner=False)
-def read_joblib_file(path_string: str):
-    return joblib.load(path_string)
-
-
 def load_optional_csv(filename: str) -> pd.DataFrame:
     path = locate_file(filename)
     if path is None:
@@ -312,17 +348,6 @@ def load_optional_csv(filename: str) -> pd.DataFrame:
     except Exception as exc:
         st.error(f"Gagal membaca {filename}: {exc}")
         return pd.DataFrame()
-
-
-def load_optional_model(filename: str):
-    path = locate_file(filename)
-    if path is None:
-        return None
-    try:
-        return read_joblib_file(str(path))
-    except Exception as exc:
-        st.error(f"Gagal membaca {filename}: {exc}")
-        return None
 
 
 rfm = load_optional_csv("rfm.csv")
@@ -338,8 +363,7 @@ if not legacy_rules_raw.empty:
     elif rules_global_raw.empty and not legacy_is_cluster:
         rules_global_raw = legacy_rules_raw.copy()
 
-kmeans_model = load_optional_model("model.pkl")
-scaler = load_optional_model("scaler.pkl")
+prices_raw = load_optional_csv("product_prices.csv")
 
 
 # ============================================================
@@ -543,118 +567,123 @@ def rule_table_for_cluster(cluster_id: int) -> pd.DataFrame:
     return rules_cluster[pd.to_numeric(rules_cluster["Cluster"], errors="coerce") == int(cluster_id)].copy()
 
 
-def find_recommendations(cluster_id, selected_products, min_confidence=0.50, min_lift=1.00, top_n=10):
-    """
-    Urutan pencarian (berhenti di tahap pertama yang menemukan hasil):
-    1. "exact"   : sisi kiri aturan PERSIS = produk pilihan (segmen, lalu global)
-    2. "partial" : (khusus 1 produk) aturan 2 -> 1 yang sisi KIRI-nya memuat produk
-                   pilihan; produk pasangannya ditampilkan sebagai syarat
-                   "jika juga membeli ..." (segmen, lalu global)
-    3. "cooccur" : aturan yang memuat produk pilihan di sisi mana pun, termasuk
-                   sisi KANAN. Arah aturannya terbalik, jadi Confidence tidak
-                   dipakai; yang ditampilkan adalah produk yang "sering dibeli
-                   bersama" dengan ukuran Lift & Support (keduanya simetris).
-    """
-    selected = {str(i).strip() for i in selected_products if str(i).strip()}
-    if len(selected) not in [1, 2]:
-        return pd.DataFrame(), "Input harus berisi satu atau dua produk.", False
 
-    def passes(df: pd.DataFrame, use_conf: bool = True) -> pd.DataFrame:
-        mask = df["lift"] > min_lift
-        if use_conf:
-            mask &= df["confidence"] >= min_confidence
-        return df[mask].copy()
+# ---------- harga produk (opsional) ----------
+def normalize_prices(raw: pd.DataFrame) -> dict:
+    if raw.empty or not {"Produk", "Harga"} <= set(raw.columns):
+        return {}
+    return {str(k).strip(): float(v) for k, v in zip(raw["Produk"], raw["Harga"]) if pd.notna(v)}
 
-    def exact(table):
-        if table is None or table.empty:
-            return pd.DataFrame()
-        mask = [a == selected for a in table["antecedents"]]
-        return passes(table[np.array(mask, dtype=bool)])
 
-    def partial(table):
-        if table is None or table.empty:
-            return pd.DataFrame()
-        mask = [
-            len(a) == 2 and selected < a and not (c & selected)
-            for a, c in zip(table["antecedents"], table["consequents"])
-        ]
-        return passes(table[np.array(mask, dtype=bool)])
+PRICE_MAP = normalize_prices(prices_raw)
 
-    def cooccur(table):
-        if table is None or table.empty:
-            return pd.DataFrame()
-        mask = [
-            selected <= (a | c) and not selected <= a
-            for a, c in zip(table["antecedents"], table["consequents"])
-        ]
-        return passes(table[np.array(mask, dtype=bool)], use_conf=False)
 
-    segment_name = get_segment_name(cluster_id)
-    cluster_table = rule_table_for_cluster(cluster_id)
-    candidates = [
-        ("exact", exact, cluster_table, f"Aturan asosiasi segmen: {segment_name}", False),
-        ("exact", exact, rules_global, "Aturan asosiasi global (alternatif)", True),
-    ]
-    if len(selected) == 1:
-        candidates += [
-            ("partial", partial, cluster_table, f"Pola 2 → 1 segmen: {segment_name} (alternatif)", False),
-            ("partial", partial, rules_global, "Pola 2 → 1 global (alternatif)", True),
-        ]
-    candidates += [
-        ("cooccur", cooccur, cluster_table, f"Sering dibeli bersama · segmen: {segment_name}", False),
-        ("cooccur", cooccur, rules_global, "Sering dibeli bersama · global", True),
-    ]
+def fmt_price(value) -> str:
+    return f"£{value:,.2f}" if value is not None and pd.notna(value) else "—"
 
-    matched, mode, source, is_global = pd.DataFrame(), "exact", candidates[1][3], True
-    for m, finder, table, src, glob in candidates:
-        matched = finder(table)
-        if not matched.empty:
-            mode, source, is_global = m, src, glob
-            break
-    if matched.empty:
-        return pd.DataFrame(), source, is_global
 
-    if mode == "cooccur":
-        matched["_rec"] = matched.apply(lambda r: (r["antecedents"] | r["consequents"]) - selected, axis=1)
-        matched["confidence"] = np.nan  # arah aturan tidak sesuai, confidence tidak berlaku
-        matched = matched.sort_values(["lift", "support"], ascending=False)
-        pattern = "Bersama"
+def short_segment(name: str) -> str:
+    return str(name).split(" / ")[0]
+
+
+def infer_total_transactions(supports, fallback: int) -> int:
+    """Tebak jumlah transaksi dari nilai support (support = jumlah struk / total struk)."""
+    s = np.asarray([v for v in supports if pd.notna(v) and v > 0], dtype=float)[:300]
+    if len(s) == 0:
+        return fallback
+    s_min = s.min()
+    for count in range(1, 5000):
+        n = round(count / s_min)
+        if n <= 0:
+            continue
+        err = np.abs(s * n - np.round(s * n)).max()
+        if err < 1e-4:
+            return int(n)
+    return fallback
+
+
+def build_bundles(rules_df: pd.DataFrame, n_tx: int) -> pd.DataFrame:
+    """Satu paket bundling = satu kombinasi 3 produk. Beberapa aturan dengan 3 produk
+    yang sama digabung; aturan dengan confidence tertinggi dipakai sebagai 'cerita' paketnya."""
+    if rules_df is None or rules_df.empty:
+        return pd.DataFrame()
+    df = rules_df.copy()
+    df["_key"] = [tuple(sorted(a | c)) for a, c in zip(df["antecedents"], df["consequents"])]
+    df = df[df["_key"].apply(len) == 3]
+    rows = []
+    for key, g in df.groupby("_key"):
+        best = g.loc[g["confidence"].idxmax()]
+        prices = [PRICE_MAP.get(i) for i in key]
+        rows.append({
+            "key": key,
+            "items": list(key),
+            "pemicu": sorted(best["antecedents"]),
+            "target": sorted(best["consequents"]),
+            "support": float(g["support"].max()),
+            "confidence": float(best["confidence"]),
+            "lift": float(g["lift"].max()),
+            "n_rules": len(g),
+            "harga": sum(prices) if all(v is not None for v in prices) else np.nan,
+        })
+    b = pd.DataFrame(rows)
+    b["struk"] = (b["support"] * n_tx).round().astype(int)
+    return b
+
+
+def promo_idea(scope, pemicu: list[str], target: list[str], items: list[str]) -> str:
+    p = " + ".join(escape(i.title()) for i in pemicu)
+    t = " + ".join(escape(i.title()) for i in target)
+    if scope == 0:
+        return f"Voucher comeback: potongan harga untuk <b>{t}</b> bila membeli <b>{p}</b>, untuk menarik pelanggan kembali berbelanja."
+    if scope == 1:
+        return f"Upselling: tawarkan <b>{t}</b> dengan harga spesial saat pelanggan membeli <b>{p}</b> agar nilai keranjang naik."
+    if scope == 2:
+        return "Paket eksklusif member: jual ketiga produk sebagai satu paket premium dengan bonus poin loyalitas."
+    return f"Pajang <b>{p}</b> berdampingan dengan <b>{t}</b> dan tawarkan sebagai paket hemat di toko."
+
+
+SEGMENT_PROMO = {
+    0: ("Menarik kembali pelanggan yang lama tidak belanja",
+        "Voucher comeback & paket hemat dengan potongan harga untuk produk pelengkap."),
+    1: ("Menaikkan nilai belanja per transaksi",
+        "Cross-selling & upselling: produk pelengkap dengan harga spesial saat checkout."),
+    2: ("Mempertahankan pelanggan bernilai tinggi",
+        "Paket eksklusif member, akses lebih dulu ke koleksi baru, dan bonus poin loyalitas."),
+}
+
+
+def bundle_card(rank: int, row, scope, other_segments: list[str]) -> str:
+    items_html = "".join(
+        f'<div class="bitem"><span class="bemoji">{get_item_emoji(i)}</span>'
+        f'<span class="bname">{escape(i.title())}</span>'
+        f'<span class="bprice">{fmt_price(PRICE_MAP.get(i))}</span></div>'
+        for i in row["items"]
+    )
+    if other_segments:
+        label = "Populer di" if scope == "global" else "Juga di"
+        badge = f'<span class="bbadge shared">🔁 {label}: {escape(", ".join(other_segments))}</span>'
+    elif scope != "global":
+        badge = '<span class="bbadge unique">✨ Khas segmen ini</span>'
     else:
-        matched["_rec"] = matched["consequents"]
-        matched = matched.sort_values(["confidence", "lift", "support"], ascending=False)
-        pattern = None
-
-    matched["_key"] = matched["_rec"].apply(lambda s: tuple(sorted(s)))
-    matched = matched.drop_duplicates("_key").head(top_n)
-
-    result = pd.DataFrame({
-        "Produk dipilih": format_product_set(selected),
-        "Jika juga membeli": matched["antecedents"].apply(
-            lambda a: format_product_set(a - selected) if mode == "partial" else ""
-        ),
-        "Produk rekomendasi": matched["_rec"].apply(format_product_set),
-        "Pola": pattern or matched["rule_type"],
-        "Aturan asal": matched.apply(
-            lambda r: f"{format_product_set(r['antecedents'])} → {format_product_set(r['consequents'])}", axis=1
-        ),
-        "Support": matched["support"],
-        "Confidence": matched["confidence"],
-        "Lift": matched["lift"],
-    })
-    if mode != "partial":
-        result = result.drop(columns="Jika juga membeli")
-    return result.reset_index(drop=True), source, is_global
-
-
-def predict_cluster(recency: float, frequency: float, monetary: float) -> int:
-    if kmeans_model is None or scaler is None:
-        raise RuntimeError("model.pkl atau scaler.pkl belum tersedia.")
-    values = np.array([[recency, frequency, monetary]], dtype=float)
-    if not np.isfinite(values).all() or (values < 0).any():
-        raise ValueError("Nilai RFM harus berupa angka valid dan tidak boleh negatif.")
-    # Sama dengan preprocessing di notebook: scaler.transform(np.log1p(rfm))
-    transformed = scaler.transform(np.log1p(values))
-    return int(kmeans_model.predict(transformed)[0])
+        badge = ""
+    total = (
+        f'<div class="btotal"><span>Harga normal paket</span><b>{fmt_price(row["harga"])}</b></div>'
+        if pd.notna(row["harga"]) else ""
+    )
+    p = " + ".join(escape(i.title()) for i in row["pemicu"])
+    t = " + ".join(escape(i.title()) for i in row["target"])
+    return (
+        f'<div class="bundle"><div class="bhead"><span class="brank">PAKET #{rank}</span>{badge}</div>'
+        f'<div class="bitems">{items_html}</div>{total}'
+        f'<div class="bstats">'
+        f'<div><b>{row["struk"]:,}</b><span>struk berisi<br>paket ini</span></div>'
+        f'<div><b>{row["confidence"]:.0%}</b><span>peluang ikut<br>dibeli</span></div>'
+        f'<div><b>{row["lift"]:.1f}×</b><span>lebih kuat dari<br>kebetulan</span></div>'
+        f'</div>'
+        f'<div class="binsight">🎯 <b>{row["confidence"]:.0%}</b> pembeli <i>{p}</i> juga membeli <i>{t}</i>.</div>'
+        f'<div class="bidea">💡 <b>Ide promo:</b> {promo_idea(scope, row["pemicu"], row["target"], row["items"])}</div>'
+        f'</div>'
+    )
 
 
 def section(kicker: str, title: str, desc: str = ""):
@@ -698,36 +727,6 @@ def meter(label: str, value_text: str, pct: float, cls: str = "") -> str:
     )
 
 
-def render_recommendation_cards(result: pd.DataFrame):
-    max_lift = max(float(result["Lift"].max()), 1.0)
-    cards = []
-    for rank, (_, row) in enumerate(result.iterrows(), start=1):
-        items = str(row["Produk rekomendasi"]).split(" + ")
-        thumb = "".join(get_item_emoji(i) for i in items[:2])
-        names = "<br>".join(f"{escape(i.title())}" for i in items)
-        cards.append(
-            f'<div class="rec"><div class="rec-rank">#{rank} · '
-            + ("🤝 Sering dibeli bersama" if row["Pola"] == "Bersama" else f'Pola {row["Pola"]}')
-            + '</div>'
-            f'<div class="rec-thumb">{thumb}</div>'
-            f'<div class="rec-name">{names}</div>'
-            + (
-                f'<div class="rec-cond">➕ jika juga membeli<br><b>{escape(str(row["Jika juga membeli"]).title())}</b></div>'
-                if "Jika juga membeli" in result.columns and row["Jika juga membeli"] else ""
-            )
-            + (
-                meter("Confidence", f'{row["Confidence"]:.1%}', row["Confidence"] * 100)
-                if pd.notna(row["Confidence"])
-                else '<div class="rec-cond">🔁 Dari aturan <i>'
-                     f'{escape(str(row["Aturan asal"]).title())}</i>. Arahnya terbalik, jadi yang dipakai Lift, bukan Confidence.</div>'
-            )
-            + meter("Lift", f'{row["Lift"]:.2f}×', row["Lift"] / max_lift * 100, "lift")
-            + meter("Support", f'{row["Support"]:.2%}', min(row["Support"] * 100 * 20, 100))
-            + "</div>"
-        )
-    html(f'<div class="rec-grid">{"".join(cards)}</div>')
-
-
 # ============================================================
 # 6. TOP NAVBAR
 # ============================================================
@@ -743,8 +742,8 @@ html(
 """
 )
 
-PAGES = ["🏠 Beranda", "👥 Segmentasi Pelanggan", "✨ Rekomendasi Produk", "🔗 Association Rules"]
-if "page" not in st.session_state:
+PAGES = ["🏠 Beranda", "👥 Segmen Pelanggan", "🎁 Promo Bundling", "🔍 Cari Pasangan Produk", "🔗 Association Rules"]
+if st.session_state.get("page") not in PAGES:
     st.session_state.page = PAGES[0]
 
 if hasattr(st, "segmented_control"):
@@ -764,10 +763,10 @@ page = st.session_state.page
 # 7. CHECK REQUIRED DATA
 # ============================================================
 if rfm.empty or (rules_global.empty and rules_cluster.empty):
-    st.error("File data/model belum ditemukan atau belum terbaca.")
+    st.error("File data belum ditemukan atau belum terbaca.")
     st.markdown(
         "Siapkan file berikut di folder yang sama dengan `app.py` (atau di folder `data/`): "
-        "`rfm.csv`, `rules_global.csv`, `rules_cluster.csv`, `model.pkl`, `scaler.pkl`."
+        "`rfm.csv`, `rules_global.csv`, `rules_cluster.csv`, dan (opsional) `product_prices.csv`."
     )
     st.stop()
 
@@ -786,6 +785,23 @@ seg_summary = (
 )
 SEG_COLOR_MAP = {row.Segment: segment_style(row.Cluster)["color"] for row in seg_summary.itertuples()}
 
+# ---------- paket bundling per segmen & global ----------
+TX_PER_SEGMENT = rfm.groupby("Cluster")["Frequency"].sum().astype(int).to_dict()
+N_TX_GLOBAL = infer_total_transactions(rules_global["support"] if not rules_global.empty else [], int(rfm["Frequency"].sum()))
+BUNDLES = {}
+for cid in seg_summary["Cluster"]:
+    BUNDLES[int(cid)] = build_bundles(rule_table_for_cluster(int(cid)), TX_PER_SEGMENT.get(int(cid), 0))
+BUNDLES["global"] = build_bundles(rules_global, N_TX_GLOBAL)
+SCOPE_NAME = {int(r.Cluster): str(r.Segment) for r in seg_summary.itertuples()}
+SCOPE_NAME["global"] = "Semua Pelanggan (Global)"
+
+
+def segments_with_bundle(key, exclude):
+    return [
+        short_segment(SCOPE_NAME[c]) for c in SCOPE_NAME
+        if c != "global" and c != exclude and not BUNDLES[c].empty and key in set(BUNDLES[c]["key"])
+    ]
+
 
 # ============================================================
 # 8. PAGE: BERANDA
@@ -795,15 +811,15 @@ if page == PAGES[0]:
         f"""
 <div class="hero home" style="--hero-img: url('{IMG_HERO}');">
 <div>
-<div class="eyebrow">🛒 Retail Customer Intelligence</div>
-<h1>Kenali pelanggan,<br>temukan <em>pola belanja</em>,<br>beri rekomendasi tepat.</h1>
-<p>Dashboard ini mengelompokkan pelanggan berdasarkan RFM (Recency, Frequency, Monetary) dengan
-K-Means Clustering, lalu memakai Association Rules untuk menyarankan produk yang sering dibeli bersama
-— bahan untuk promo bundling dan strategi pemasaran yang lebih efektif.</p>
+<div class="eyebrow">🛒 Dashboard Manajemen · Strategi Promo</div>
+<h1>Kenali pelanggan,<br>temukan <em>pola belanja</em>,<br>susun promo bundling tepat.</h1>
+<p>Dashboard ini membantu manajemen memahami karakteristik pelanggan melalui segmentasi RFM
+(K-Means Clustering) dan menemukan produk yang sering dibeli bersama (Association Rules).
+Hasilnya disajikan sebagai paket bundling siap pakai untuk setiap segmen pelanggan.</p>
 <div class="hero-chips">
-<span class="hero-chip">👥 Segmentasi RFM</span>
-<span class="hero-chip">🧺 Market Basket</span>
-<span class="hero-chip ghost">✨ Rekomendasi Personal</span>
+<span class="hero-chip">👥 Segmentasi K-Means</span>
+<span class="hero-chip">🧺 Association Rules</span>
+<span class="hero-chip ghost">🎁 Promo Bundling per Segmen</span>
 </div>
 </div>
 <div>{CART_SVG}</div>
@@ -814,25 +830,25 @@ K-Means Clustering, lalu memakai Association Rules untuk menyarankan produk yang
     total_customers = rfm["CustomerID"].nunique()
     total_transactions = int(rfm["Frequency"].sum())
     total_spending = float(rfm["Monetary"].sum())
-    total_rules = len(rules_global) + len(rules_cluster)
+    total_bundles = sum(len(BUNDLES[c]) for c in BUNDLES if c != "global")
     html(
         f"""
 <div class="kpi-grid">
 <div class="kpi"><div class="kpi-icon" style="background:#FCEBEA;">👥</div><div><div class="kpi-label">Total Pelanggan</div><div class="kpi-value">{total_customers:,}</div><div class="kpi-sub">pelanggan unik</div></div></div>
 <div class="kpi"><div class="kpi-icon" style="background:#FFF6E0;">🧾</div><div><div class="kpi-label">Akumulasi Transaksi</div><div class="kpi-value">{total_transactions:,}</div><div class="kpi-sub">jumlah Frequency</div></div></div>
 <div class="kpi"><div class="kpi-icon" style="background:#FFF6E0;">💷</div><div><div class="kpi-label">Total Monetary</div><div class="kpi-value">£{total_spending/1e6:,.2f} jt</div><div class="kpi-sub">£{total_spending:,.0f}</div></div></div>
-<div class="kpi"><div class="kpi-icon" style="background:#F8E4E5;">🔗</div><div><div class="kpi-label">Association Rules</div><div class="kpi-value">{total_rules:,}</div><div class="kpi-sub">{len(rules_global)} global · {len(rules_cluster)} per segmen</div></div></div>
+<div class="kpi"><div class="kpi-icon" style="background:#F8E4E5;">🎁</div><div><div class="kpi-label">Kandidat Paket Bundling</div><div class="kpi-value">{total_bundles:,}</div><div class="kpi-sub">dari {len(rules_cluster):,} aturan per segmen</div></div></div>
 </div>
 """
     )
 
-    section("Cara Kerja", "Dari data transaksi menjadi rekomendasi", "Tiga langkah sederhana di balik dashboard ini.")
+    section("Cara Kerja", "Dari data transaksi menjadi promo bundling", "Tiga langkah di balik dashboard ini.")
     html(
         """
 <div class="steps">
-<div class="step"><div class="step-num">01</div><div class="step-icon">🧾</div><h4>Hitung RFM pelanggan</h4><p>Setiap pelanggan diringkas menjadi Recency (kapan terakhir belanja), Frequency (seberapa sering), dan Monetary (berapa banyak belanja).</p></div>
-<div class="step"><div class="step-num">02</div><div class="step-icon">🎯</div><h4>Kelompokkan dengan K-Means</h4><p>Nilai RFM dinormalisasi lalu dikelompokkan menjadi segmen pelanggan dengan perilaku belanja yang mirip.</p></div>
-<div class="step"><div class="step-num">03</div><div class="step-icon">🧺</div><h4>Rekomendasi dari Association Rules</h4><p>Pola "beli A → juga beli B &amp; C" dicari per segmen. Jika belum ada, sistem memakai pola global sebagai alternatif.</p></div>
+<div class="step"><div class="step-num">01</div><div class="step-icon">👥</div><h4>Kelompokkan pelanggan</h4><p>Pelanggan dikelompokkan dengan K-Means berdasarkan RFM: kapan terakhir belanja, seberapa sering, dan berapa banyak belanjanya.</p></div>
+<div class="step"><div class="step-num">02</div><div class="step-icon">🧺</div><h4>Temukan pola belanja</h4><p>Association Rules mencari kombinasi 3 produk yang sering ada di struk yang sama, terpisah untuk setiap segmen.</p></div>
+<div class="step"><div class="step-num">03</div><div class="step-icon">🎁</div><h4>Susun promo bundling</h4><p>Kombinasi terkuat disajikan sebagai paket bundling per segmen, lengkap dengan harga normal dan ide mekanisme promonya.</p></div>
 </div>
 """
     )
@@ -849,7 +865,7 @@ K-Means Clustering, lalu memakai Association Rules untuk menyarankan produk yang
 <div class="seg-bar"><i style="width:{share:.0f}%;background:{s['color']};"></i></div>
 <div style="padding:0 20px 12px 20px;font-size:.78rem;color:#6B7380;font-weight:600;">{row.Pelanggan:,} pelanggan · {share:.1f}% dari total</div>
 <div class="seg-stats"><div><b>{row.Recency:,.0f} hr</b><span>Recency</span></div><div><b>{row.Frequency:,.0f}×</b><span>Frequency</span></div><div><b>£{row.Monetary:,.0f}</b><span>Monetary</span></div></div>
-<div class="seg-foot">💡 {segment_strategy(str(row.Segment))}</div>
+<div class="seg-foot">💡 {segment_strategy(str(row.Segment))}<br><b style="color:{s['color']};">🎁 {len(BUNDLES.get(int(row.Cluster), [])):,} kandidat paket bundling</b></div>
 </div>"""
         )
     html(f'<div class="seg-grid">{"".join(seg_cards)}</div>')
@@ -888,7 +904,7 @@ K-Means Clustering, lalu memakai Association Rules untuk menyarankan produk yang
 <div class="photo" style="background-image: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(110,60,0,.85) 100%), url('{IMG_PRODUCE}'), linear-gradient(135deg,#F7CF6B,#E09A1F);">
 <div><b>🧺 Bundling produk</b><span>Paket dari produk yang sering dibeli bersama.</span></div></div>
 <div class="photo" style="background-image: linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(60,10,15,.85) 100%), url('{IMG_BASKET}'), linear-gradient(135deg,#8E1B22,#5A0F14);">
-<div><b>📈 Naikkan nilai keranjang</b><span>Cross-selling lewat rekomendasi personal.</span></div></div>
+<div><b>📈 Naikkan nilai keranjang</b><span>Cross-selling lewat paket bundling per segmen.</span></div></div>
 </div>
 """
     )
@@ -993,174 +1009,213 @@ elif page == PAGES[1]:
 
 
 # ============================================================
-# 10. PAGE: REKOMENDASI PRODUK
+# 10. PAGE: PROMO BUNDLING PER SEGMEN
 # ============================================================
 elif page == PAGES[2]:
     page_hero(
-        "Personalized Product Suggestion", "Rekomendasi Produk",
-        "Masukkan CustomerID pelanggan terdaftar atau nilai RFM pelanggan baru, pilih satu atau dua produk, "
-        "lalu dapatkan saran produk lain yang paling sering dibeli bersama oleh segmen pelanggan tersebut.",
-        "✨", IMG_PRODUCE, tint="rgba(150,25,30,.92)",
+        "Rekomendasi untuk Manajemen", "Promo Bundling per Segmen",
+        "Paket tiga produk yang paling sering dibeli bersama oleh setiap segmen pelanggan, "
+        "lengkap dengan harga normal, kekuatan polanya, dan ide mekanisme promo yang sesuai karakter segmen.",
+        "🎁", IMG_PRODUCE, tint="rgba(150,25,30,.92)",
     )
 
-    products = available_products()
-    if not products:
-        st.error("Daftar produk belum tersedia dari file Association Rules.")
-        st.stop()
+    scope_labels = {f"{segment_style(c)['icon']} {SCOPE_NAME[c]}": c for c in SCOPE_NAME if c != "global"}
+    scope_labels["🌐 Semua Pelanggan (Global)"] = "global"
+    label_list = list(scope_labels.keys())
+    if hasattr(st, "pills"):
+        picked = st.pills("Pilih segmen target promo", label_list, default=label_list[0], key="bundle_scope")
+        picked = picked or label_list[0]
+    else:
+        picked = st.selectbox("Pilih segmen target promo", label_list)
+    scope = scope_labels[picked]
+    bundles = BUNDLES.get(scope, pd.DataFrame())
 
-    form_col, set_col = st.columns([1.45, 0.75], gap="medium")
+    # --- kartu strategi segmen ---
+    if scope == "global":
+        s_style = {"color": "#8E1B22", "soft": "#F6ECEA", "icon": "🌐", "tag": "Seluruh Toko"}
+        goal, mech = ("Paket umum untuk seluruh pelanggan",
+                      "Pajang produk berdampingan, paket hemat di rak promo, atau bundling di kasir.")
+        n_cust = int(rfm["CustomerID"].nunique())
+        n_tx = N_TX_GLOBAL
+    else:
+        s_style = segment_style(scope)
+        goal, mech = SEGMENT_PROMO.get(scope, ("Strategi segmen", segment_strategy(SCOPE_NAME[scope])))
+        n_cust = int((rfm["Cluster"] == scope).sum())
+        n_tx = TX_PER_SEGMENT.get(scope, 0)
 
-    with form_col:
-        with st.container(border=True):
-            html('<div class="kicker" style="margin-top:0;">Langkah 1</div><div class="section-title" style="font-size:1.15rem;">👤 Data pelanggan</div>')
-            mode = st.radio("Jenis pelanggan", ["Pelanggan terdaftar", "Pelanggan baru (input RFM)"], horizontal=True)
-            customer_info = None
+    unique_count = 0
+    products_covered = 0
+    if not bundles.empty:
+        products_covered = len({i for items in bundles["items"] for i in items})
+        if scope != "global":
+            unique_count = sum(1 for k in bundles["key"] if not segments_with_bundle(k, scope))
 
-            if mode == "Pelanggan terdaftar":
-                sample_ids = rfm.sort_values("Monetary", ascending=False)["CustomerID"].head(3).tolist()
-                customer_id_text = st.text_input(
-                    "CustomerID", placeholder=f"Contoh: {sample_ids[0]}",
-                    help="CustomerID harus tersedia pada file rfm.csv.",
-                )
-                if customer_id_text.strip():
-                    try:
-                        cid = int(float(customer_id_text.strip()))
-                        found = rfm[rfm["CustomerID"] == cid]
-                        if found.empty:
-                            st.warning("CustomerID tidak ditemukan pada data RFM.")
-                        else:
-                            r = found.iloc[0]
-                            customer_info = {
-                                "label": f"Customer #{cid}", "Cluster": int(r["Cluster"]), "Segment": r["Segment"],
-                                "Recency": r["Recency"], "Frequency": r["Frequency"], "Monetary": r["Monetary"],
-                            }
-                            st.success(f"Ditemukan · Segmen **{r['Segment']}** (Cluster {int(r['Cluster'])})")
-                    except ValueError:
-                        st.error("CustomerID harus berupa angka.")
-            else:
-                if kmeans_model is None or scaler is None:
-                    st.error("Model K-Means atau scaler belum tersedia (model.pkl & scaler.pkl).")
-                r1, r2, r3 = st.columns(3)
-                recency = r1.number_input("Recency (hari)", min_value=0.0, value=float(rfm["Recency"].median()), step=1.0)
-                frequency = r2.number_input("Frequency (transaksi)", min_value=0.0, value=float(rfm["Frequency"].median()), step=1.0)
-                monetary = r3.number_input("Monetary (£)", min_value=0.0, value=float(rfm["Monetary"].median()), step=10.0)
-                st.caption("Segmen pelanggan baru diprediksi otomatis memakai model K-Means.")
-
-        with st.container(border=True):
-            html('<div class="kicker" style="margin-top:0;">Langkah 2</div><div class="section-title" style="font-size:1.15rem;">🧺 Isi keranjang belanja</div>')
-            selected_products = st.multiselect(
-                "Pilih satu atau dua produk", options=products, max_selections=2,
-                placeholder="Ketik untuk mencari nama produk...",
-            )
-            if len(selected_products) == 1:
-                st.caption("Pola rekomendasi: **1 produk → 2 produk**")
-            elif len(selected_products) == 2:
-                st.caption("Pola rekomendasi: **2 produk → 1 produk**")
-            else:
-                st.caption("Pilih satu atau dua produk untuk memulai.")
-
-    with set_col:
-        with st.container(border=True):
-            html('<div class="kicker" style="margin-top:0;">Pengaturan</div><div class="section-title" style="font-size:1.15rem;">⚙️ Filter aturan</div>')
-            min_confidence = st.slider("Minimum Confidence", 0.10, 1.00, 0.50, 0.05, format="%.2f")
-            min_lift = st.number_input("Minimum Lift (harus lebih besar dari)", min_value=0.0, value=1.0, step=0.5)
-            top_n = st.select_slider("Jumlah rekomendasi maksimum", options=[3, 5, 10, 15], value=5)
-            st.caption("Aturan tiga produk: 1 → 2 atau 2 → 1. Aturan segmen diprioritaskan, aturan global sebagai cadangan.")
-        run = st.button("✨  Cari Rekomendasi", type="primary", width="stretch")
-
-    if run:
-        st.session_state.pop("rec_result", None)
-        if len(selected_products) not in [1, 2]:
-            st.warning("Pilih satu atau dua produk terlebih dahulu.")
-        elif mode == "Pelanggan terdaftar" and customer_info is None:
-            st.warning("Masukkan CustomerID yang valid dan terdaftar.")
-        else:
-            try:
-                if mode != "Pelanggan terdaftar":
-                    cl = predict_cluster(recency, frequency, monetary)
-                    customer_info = {
-                        "label": "Pelanggan baru", "Cluster": cl, "Segment": get_segment_name(cl),
-                        "Recency": recency, "Frequency": frequency, "Monetary": monetary,
-                    }
-                recs, source, is_global = find_recommendations(
-                    customer_info["Cluster"], selected_products, min_confidence, min_lift, top_n
-                )
-                st.session_state.rec_result = {
-                    "info": customer_info, "products": list(selected_products),
-                    "recs": recs, "source": source, "is_global": is_global,
-                }
-            except Exception as exc:
-                st.error(f"Rekomendasi belum dapat diproses: {exc}")
-
-    res = st.session_state.get("rec_result")
-    if res:
-        info = res["info"]
-        s = segment_style(info["Cluster"])
-        section("Hasil Analisis", "Rekomendasi untuk keranjang ini")
-        html(
-            f"""
-<div class="profile" style="background:{s['soft']};margin-bottom:14px;">
-<div class="big">{s['icon']}</div>
-<div><div class="seg-tag" style="color:{s['color']};">{escape(info['label'])} · Cluster {info['Cluster']}</div>
-<div style="font-size:1.25rem;font-weight:800;color:#1B2430;">{escape(str(info['Segment']))}</div></div>
-<div class="profile-stats">
-<div><b>{float(info['Recency']):,.0f} hr</b><span>Recency</span></div>
-<div><b>{float(info['Frequency']):,.0f}×</b><span>Frequency</span></div>
-<div><b>£{float(info['Monetary']):,.2f}</b><span>Monetary</span></div>
+    html(
+        f"""
+<div class="strategy" style="background:{s_style['soft']};">
+<div>
+<div class="seg-tag" style="color:{s_style['color']};">{s_style['icon']} {s_style['tag']} · {n_cust:,} pelanggan · {n_tx:,} transaksi</div>
+<h3>{escape(SCOPE_NAME[scope])}</h3>
+<div class="goal">🎯 <b>Tujuan promo:</b> {goal}</div>
+<div class="mech">🛠️ <b>Mekanisme yang disarankan:</b> {mech}</div>
+</div>
+<div class="mini-kpis">
+<div><b>{len(bundles):,}</b><span>kandidat paket</span></div>
+<div><b>{products_covered:,}</b><span>produk terlibat</span></div>
+<div><b>{unique_count:,}</b><span>{'paket khas segmen' if scope != 'global' else '—'}</span></div>
 </div>
 </div>
 """
-        )
-        chips = "".join(f'<span class="chip">{get_item_emoji(p)} {escape(p.title())}</span>' for p in res["products"])
-        pill_bg, pill_fg = ("#FFF6E0", "#A86F00") if res["is_global"] else ("#FCEBEA", "#B3202A")
-        html(
-            f'<div class="basket"><span style="font-weight:800;color:#1B2430;">🛒 Keranjang:</span>{chips}'
-            f'<span class="arrow">→</span><span style="color:#6B7380;font-size:.88rem;">rekomendasi produk</span>'
-            f'<span class="source-pill" style="margin-left:auto;background:{pill_bg};color:{pill_fg};">📚 {escape(res["source"])}</span></div>'
-        )
+    )
 
-        recs = res["recs"]
-        if not recs.empty and "Jika juga membeli" in recs.columns:
-            st.info(
-                f"Belum ada pola **1 produk → 2 produk** untuk *{res['products'][0].title()}*. "
-                "Sebagai alternatif, ditampilkan pola **2 → 1**: pelanggan yang membeli produk ini "
-                "bersama produk pasangannya biasanya juga membeli produk rekomendasi berikut — "
-                "cocok dijadikan ide paket bundling 3 produk."
+    if bundles.empty:
+        st.warning("Belum ada paket bundling untuk segmen ini. Periksa file rules_cluster.csv / rules_global.csv.")
+    else:
+        with st.container(border=True):
+            c1, c2, c3, c4 = st.columns([1.2, 1.4, 0.8, 1])
+            sort_by = c1.selectbox(
+                "Urutkan paket berdasarkan",
+                ["Paling sering dibeli bersama", "Peluang ikut dibeli tertinggi", "Hubungan paling kuat (lift)", "Harga paket tertinggi"],
             )
-        if recs.empty:
-            st.warning(
-                "Belum ditemukan aturan yang cocok dengan produk pilihan dan batas metrik. "
-                "Coba produk lain atau turunkan batas Confidence/Lift."
-            )
+            keyword = c2.text_input("Cari produk dalam paket", placeholder="mis. LUNCH BAG, TEACUP, HEART…")
+            top_k = c3.selectbox("Tampilkan", [6, 9, 12, 24], index=1)
+            only_unique = c4.toggle("Hanya paket khas segmen", value=False, disabled=(scope == "global"))
+
+        view = bundles.copy()
+        if keyword.strip():
+            kw = keyword.strip().upper()
+            view = view[np.array([any(kw in i.upper() for i in items) for items in view["items"]], dtype=bool)]
+        if only_unique and scope != "global":
+            view = view[np.array([not segments_with_bundle(k, scope) for k in view["key"]], dtype=bool)]
+        sort_cols = {
+            "Paling sering dibeli bersama": ["support", "confidence"],
+            "Peluang ikut dibeli tertinggi": ["confidence", "support"],
+            "Hubungan paling kuat (lift)": ["lift", "support"],
+            "Harga paket tertinggi": ["harga", "support"],
+        }[sort_by]
+        view = view.sort_values(sort_cols, ascending=False, na_position="last").reset_index(drop=True)
+
+        section("Rekomendasi Paket", f"Top {min(top_k, len(view))} paket bundling",
+                f"Dari {len(view):,} paket yang cocok. Setiap paket berisi 3 produk yang terbukti sering ada di struk yang sama.")
+        if view.empty:
+            st.info("Tidak ada paket yang cocok dengan filter. Coba kata kunci lain.")
         else:
-            render_recommendation_cards(recs)
+            cards = [
+                bundle_card(i + 1, row, scope, segments_with_bundle(row["key"], scope))
+                for i, row in view.head(top_k).iterrows()
+            ]
+            html(f'<div class="bundle-grid">{"".join(cards)}</div>')
+
             st.write("")
-            with st.expander("📋 Lihat tabel detail & unduh"):
-                st.dataframe(
-                    recs.style.format({"Support": "{:.2%}", "Confidence": "{:.2%}", "Lift": "{:.2f}"}, na_rep="—"),
-                    width="stretch", hide_index=True,
-                )
+            export = pd.DataFrame({
+                "Segmen": SCOPE_NAME[scope],
+                "Produk 1": view["items"].str[0], "Produk 2": view["items"].str[1], "Produk 3": view["items"].str[2],
+                "Produk pemicu": view["pemicu"].apply(" + ".join),
+                "Produk yang ditawarkan": view["target"].apply(" + ".join),
+                "Jumlah struk": view["struk"],
+                "Support": view["support"].round(4),
+                "Peluang ikut dibeli (confidence)": view["confidence"].round(3),
+                "Lift": view["lift"].round(2),
+                "Harga normal paket (£)": view["harga"].round(2),
+            })
+            with st.expander(f"📋 Lihat semua {len(view):,} paket dalam tabel & unduh"):
+                st.dataframe(export, width="stretch", hide_index=True, height=380)
                 st.download_button(
-                    "⬇️ Unduh hasil rekomendasi (CSV)", recs.to_csv(index=False).encode("utf-8"),
-                    file_name="hasil_rekomendasi_produk.csv", mime="text/csv",
+                    "⬇️ Unduh daftar paket (CSV)", export.to_csv(index=False).encode("utf-8"),
+                    file_name=f"paket_bundling_{short_segment(SCOPE_NAME[scope]).replace(' ', '_').lower()}.csv",
+                    mime="text/csv",
                 )
 
-    section("Panduan", "Cara membaca hasil rekomendasi")
+    section("Panduan", "Cara membaca kartu paket")
     html(
         """
 <div class="metric-help">
-<div class="card"><b>📊 Support</b><p>Seberapa sering kombinasi produk muncul dalam seluruh transaksi.</p></div>
-<div class="card"><b>🎯 Confidence</b><p>Peluang produk rekomendasi ikut dibeli ketika produk pilihan dibeli.</p></div>
-<div class="card"><b>🚀 Lift</b><p>Kekuatan hubungan pembelian. Lift &gt; 1 berarti produk lebih sering dibeli bersama daripada kebetulan.</p></div>
+<div class="card"><b>🧾 Struk berisi paket ini</b><p>Berapa transaksi di segmen ini yang memuat ketiga produk sekaligus. Makin banyak, makin terbukti paketnya laku (Support).</p></div>
+<div class="card"><b>🎯 Peluang ikut dibeli</b><p>Dari pembeli produk pemicu, berapa persen yang juga membeli produk lainnya. Makin tinggi, makin kecil risiko promonya tidak laku (Confidence).</p></div>
+<div class="card"><b>🚀 Lebih kuat dari kebetulan</b><p>Seberapa kali lipat produk ini dibeli bersama dibanding jika tidak saling berhubungan. Di atas 1 berarti benar-benar berpasangan (Lift).</p></div>
 </div>
 """
+    )
+
+
+# ============================================================
+# 10b. PAGE: CARI PASANGAN PRODUK
+# ============================================================
+elif page == PAGES[3]:
+    page_hero(
+        "Simulasi Promo", "Cari Pasangan Produk",
+        "Mau mempromosikan produk tertentu? Pilih produknya, lalu lihat produk apa yang paling cocok "
+        "dipaketkan bersamanya untuk setiap segmen pelanggan.",
+        "🔍", IMG_AISLE,
+    )
+
+    freq = {}
+    for c, b in BUNDLES.items():
+        if b.empty:
+            continue
+        for items in b["items"]:
+            for i in items:
+                freq[i] = freq.get(i, 0) + 1
+    product_options = sorted(freq, key=lambda i: (-freq[i], i))
+    if not product_options:
+        st.warning("Belum ada data paket bundling.")
+        st.stop()
+
+    with st.container(border=True):
+        product = st.selectbox(
+            "Pilih produk yang ingin dipromosikan",
+            product_options,
+            format_func=lambda i: f"{get_item_emoji(i)} {i.title()}  ·  ada di {freq[i]} paket",
+        )
+
+    price = PRICE_MAP.get(product)
+    scopes_order = [c for c in SCOPE_NAME if c != "global"] + ["global"]
+    found_in = [short_segment(SCOPE_NAME[c]) for c in scopes_order if c != "global"
+                and not BUNDLES[c].empty and BUNDLES[c]["items"].apply(lambda items: product in items).any()]
+    html(
+        f'<div class="basket"><span style="font-weight:800;color:#1B2430;">{get_item_emoji(product)} {escape(product.title())}</span>'
+        f'<span class="chip">Harga {fmt_price(price)}</span>'
+        f'<span style="color:#6B7380;font-size:.88rem;">Populer sebagai paket di segmen: '
+        f'<b>{escape(", ".join(found_in)) if found_in else "belum ada (hanya pola global)"}</b></span></div>'
+    )
+
+    section("Pasangan Terbaik", "Produk yang cocok dipaketkan bersama",
+            "Diurutkan dari paket yang paling sering dibeli bersama di tiap segmen.")
+    blocks = []
+    for c in scopes_order:
+        b = BUNDLES.get(c, pd.DataFrame())
+        style = segment_style(c) if c != "global" else {"color": "#8E1B22", "soft": "#F6ECEA", "icon": "🌐", "tag": "Seluruh Toko"}
+        head = (f'<div class="seg-tag" style="color:{style["color"]};">{style["icon"]} {style["tag"]}</div>'
+                f'<h4>{escape(SCOPE_NAME[c])}</h4>')
+        if b.empty:
+            blocks.append(f'<div class="partner">{head}<div class="empty-note">Belum ada data.</div></div>')
+            continue
+        sub = b[np.array([product in items for items in b["items"]], dtype=bool)].sort_values(["support", "confidence"], ascending=False).head(4)
+        if sub.empty:
+            blocks.append(f'<div class="partner">{head}<div class="empty-note">Produk ini belum membentuk paket yang kuat di segmen ini.</div></div>')
+            continue
+        rows_html = ""
+        for _, r in sub.iterrows():
+            partners = [i for i in r["items"] if i != product]
+            names = " + ".join(f"{get_item_emoji(i)} {escape(i.title())}" for i in partners)
+            total = fmt_price(r["harga"]) if pd.notna(r["harga"]) else "—"
+            rows_html += (
+                f'<div class="prow"><div class="pn">{names}</div>'
+                f'<div class="pm"><b>{r["struk"]:,}</b> struk · lift <b>{r["lift"]:.1f}×</b><br>paket {total}</div></div>'
+            )
+        blocks.append(f'<div class="partner">{head}{rows_html}</div>')
+    html(f'<div class="partner-grid">{"".join(blocks)}</div>')
+
+    st.caption(
+        "Tip: produk yang muncul sebagai pasangan di semua segmen cocok untuk promo umum di toko, "
+        "sedangkan pasangan yang hanya muncul di satu segmen cocok untuk promo yang ditargetkan (misalnya lewat member/aplikasi)."
     )
 
 
 # ============================================================
 # 11. PAGE: ASSOCIATION RULES
 # ============================================================
-elif page == PAGES[3]:
+elif page == PAGES[4]:
     page_hero(
         "Product Purchase Patterns", "Association Rules",
         "Jelajahi pola pembelian tiga produk — dari seluruh transaksi (global) maupun per segmen pelanggan.",
