@@ -232,9 +232,11 @@ display:flex; align-items:flex-end; padding:18px; color:#FFFFFF; box-shadow:0 10
 .rec { background:#FFFFFF; border:1px solid var(--line); border-radius:20px; padding:18px; position:relative; box-shadow:0 6px 20px rgba(60,20,20,.05); transition: transform .15s ease; }
 .rec:hover { transform: translateY(-3px); box-shadow:0 14px 30px rgba(60,20,20,.09); }
 .rec-rank { position:absolute; top:14px; right:14px; background:var(--orange-soft); color:#A86F00; font-weight:800; font-size:.72rem; padding:4px 9px; border-radius:999px; }
-.rec-thumb { width:56px; height:56px; border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:1.7rem; background:linear-gradient(135deg,#FFF6E0,#FFE9B8); margin-bottom:12px; }
+.rec-thumb { min-width:56px; width:auto; padding:0 10px; gap:2px; height:56px; border-radius:16px; display:inline-flex; align-items:center; justify-content:center; font-size:1.7rem; background:linear-gradient(135deg,#FFF6E0,#FFE9B8); margin-bottom:12px; }
 .rec-name { font-weight:800; font-size:.95rem; color:var(--ink); line-height:1.35; margin-bottom:12px; min-height:2.6em; }
 .meter { margin-bottom:8px; }
+.rec-cond { background:#FFF6E0; border:1px dashed #F2B53A; color:#7A5200; border-radius:12px; padding:8px 10px; font-size:.78rem; margin:-4px 0 12px 0; line-height:1.45; }
+.rec-cond b { color:#6E1419; }
 .meter-top { display:flex; justify-content:space-between; font-size:.74rem; color:var(--muted); font-weight:600; margin-bottom:4px; }
 .meter-top b { color:var(--ink); }
 .meter-bar { height:7px; background:#F3ECEA; border-radius:7px; overflow:hidden; }
@@ -542,41 +544,105 @@ def rule_table_for_cluster(cluster_id: int) -> pd.DataFrame:
 
 
 def find_recommendations(cluster_id, selected_products, min_confidence=0.50, min_lift=1.00, top_n=10):
+    """
+    Urutan pencarian (berhenti di tahap pertama yang menemukan hasil):
+    1. "exact"   : sisi kiri aturan PERSIS = produk pilihan (segmen, lalu global)
+    2. "partial" : (khusus 1 produk) aturan 2 -> 1 yang sisi KIRI-nya memuat produk
+                   pilihan; produk pasangannya ditampilkan sebagai syarat
+                   "jika juga membeli ..." (segmen, lalu global)
+    3. "cooccur" : aturan yang memuat produk pilihan di sisi mana pun, termasuk
+                   sisi KANAN. Arah aturannya terbalik, jadi Confidence tidak
+                   dipakai; yang ditampilkan adalah produk yang "sering dibeli
+                   bersama" dengan ukuran Lift & Support (keduanya simetris).
+    """
     selected = {str(i).strip() for i in selected_products if str(i).strip()}
     if len(selected) not in [1, 2]:
         return pd.DataFrame(), "Input harus berisi satu atau dua produk.", False
 
-    def match_table(table: pd.DataFrame) -> pd.DataFrame:
+    def passes(df: pd.DataFrame, use_conf: bool = True) -> pd.DataFrame:
+        mask = df["lift"] > min_lift
+        if use_conf:
+            mask &= df["confidence"] >= min_confidence
+        return df[mask].copy()
+
+    def exact(table):
         if table is None or table.empty:
             return pd.DataFrame()
-        found = table[table["antecedents"].apply(lambda items: items == selected)].copy()
-        if found.empty:
-            return found
-        return found[(found["confidence"] >= min_confidence) & (found["lift"] > min_lift)].copy()
+        mask = [a == selected for a in table["antecedents"]]
+        return passes(table[np.array(mask, dtype=bool)])
 
-    # Prioritas: aturan segmen pelanggan -> jika kosong, pakai aturan global
-    matched = match_table(rule_table_for_cluster(cluster_id))
-    source = f"Aturan asosiasi segmen: {get_segment_name(cluster_id)}"
-    is_global = False
-    if matched.empty:
-        matched = match_table(rules_global)
-        source = "Aturan asosiasi global (alternatif)"
-        is_global = True
+    def partial(table):
+        if table is None or table.empty:
+            return pd.DataFrame()
+        mask = [
+            len(a) == 2 and selected < a and not (c & selected)
+            for a, c in zip(table["antecedents"], table["consequents"])
+        ]
+        return passes(table[np.array(mask, dtype=bool)])
+
+    def cooccur(table):
+        if table is None or table.empty:
+            return pd.DataFrame()
+        mask = [
+            selected <= (a | c) and not selected <= a
+            for a, c in zip(table["antecedents"], table["consequents"])
+        ]
+        return passes(table[np.array(mask, dtype=bool)], use_conf=False)
+
+    segment_name = get_segment_name(cluster_id)
+    cluster_table = rule_table_for_cluster(cluster_id)
+    candidates = [
+        ("exact", exact, cluster_table, f"Aturan asosiasi segmen: {segment_name}", False),
+        ("exact", exact, rules_global, "Aturan asosiasi global (alternatif)", True),
+    ]
+    if len(selected) == 1:
+        candidates += [
+            ("partial", partial, cluster_table, f"Pola 2 → 1 segmen: {segment_name} (alternatif)", False),
+            ("partial", partial, rules_global, "Pola 2 → 1 global (alternatif)", True),
+        ]
+    candidates += [
+        ("cooccur", cooccur, cluster_table, f"Sering dibeli bersama · segmen: {segment_name}", False),
+        ("cooccur", cooccur, rules_global, "Sering dibeli bersama · global", True),
+    ]
+
+    matched, mode, source, is_global = pd.DataFrame(), "exact", candidates[1][3], True
+    for m, finder, table, src, glob in candidates:
+        matched = finder(table)
+        if not matched.empty:
+            mode, source, is_global = m, src, glob
+            break
     if matched.empty:
         return pd.DataFrame(), source, is_global
 
-    matched = matched.sort_values(["confidence", "lift", "support"], ascending=False)
-    matched["_key"] = matched["consequents"].apply(lambda s: tuple(sorted(s)))
+    if mode == "cooccur":
+        matched["_rec"] = matched.apply(lambda r: (r["antecedents"] | r["consequents"]) - selected, axis=1)
+        matched["confidence"] = np.nan  # arah aturan tidak sesuai, confidence tidak berlaku
+        matched = matched.sort_values(["lift", "support"], ascending=False)
+        pattern = "Bersama"
+    else:
+        matched["_rec"] = matched["consequents"]
+        matched = matched.sort_values(["confidence", "lift", "support"], ascending=False)
+        pattern = None
+
+    matched["_key"] = matched["_rec"].apply(lambda s: tuple(sorted(s)))
     matched = matched.drop_duplicates("_key").head(top_n)
 
     result = pd.DataFrame({
-        "Produk dipilih": matched["antecedents"].apply(format_product_set),
-        "Produk rekomendasi": matched["consequents"].apply(format_product_set),
-        "Pola": matched["rule_type"],
+        "Produk dipilih": format_product_set(selected),
+        "Jika juga membeli": matched["antecedents"].apply(
+            lambda a: format_product_set(a - selected) if mode == "partial" else ""
+        ),
+        "Produk rekomendasi": matched["_rec"].apply(format_product_set),
+        "Pola": pattern or matched["rule_type"],
+        "Aturan asal": matched.apply(
+            lambda r: f"{format_product_set(r['antecedents'])} → {format_product_set(r['consequents'])}", axis=1
+        ),
         "Support": matched["support"],
         "Confidence": matched["confidence"],
         "Lift": matched["lift"],
     })
+    if mode != "partial":
+        result = result.drop(columns="Jika juga membeli")
     return result.reset_index(drop=True), source, is_global
 
 
@@ -640,10 +706,21 @@ def render_recommendation_cards(result: pd.DataFrame):
         thumb = "".join(get_item_emoji(i) for i in items[:2])
         names = "<br>".join(f"{escape(i.title())}" for i in items)
         cards.append(
-            f'<div class="rec"><div class="rec-rank">#{rank} · Pola {row["Pola"]}</div>'
+            f'<div class="rec"><div class="rec-rank">#{rank} · '
+            + ("🤝 Sering dibeli bersama" if row["Pola"] == "Bersama" else f'Pola {row["Pola"]}')
+            + '</div>'
             f'<div class="rec-thumb">{thumb}</div>'
             f'<div class="rec-name">{names}</div>'
-            + meter("Confidence", f'{row["Confidence"]:.1%}', row["Confidence"] * 100)
+            + (
+                f'<div class="rec-cond">➕ jika juga membeli<br><b>{escape(str(row["Jika juga membeli"]).title())}</b></div>'
+                if "Jika juga membeli" in result.columns and row["Jika juga membeli"] else ""
+            )
+            + (
+                meter("Confidence", f'{row["Confidence"]:.1%}', row["Confidence"] * 100)
+                if pd.notna(row["Confidence"])
+                else '<div class="rec-cond">🔁 Dari aturan <i>'
+                     f'{escape(str(row["Aturan asal"]).title())}</i>. Arahnya terbalik, jadi yang dipakai Lift, bukan Confidence.</div>'
+            )
             + meter("Lift", f'{row["Lift"]:.2f}×', row["Lift"] / max_lift * 100, "lift")
             + meter("Support", f'{row["Support"]:.2%}', min(row["Support"] * 100 * 20, 100))
             + "</div>"
@@ -1043,6 +1120,13 @@ elif page == PAGES[2]:
         )
 
         recs = res["recs"]
+        if not recs.empty and "Jika juga membeli" in recs.columns:
+            st.info(
+                f"Belum ada pola **1 produk → 2 produk** untuk *{res['products'][0].title()}*. "
+                "Sebagai alternatif, ditampilkan pola **2 → 1**: pelanggan yang membeli produk ini "
+                "bersama produk pasangannya biasanya juga membeli produk rekomendasi berikut — "
+                "cocok dijadikan ide paket bundling 3 produk."
+            )
         if recs.empty:
             st.warning(
                 "Belum ditemukan aturan yang cocok dengan produk pilihan dan batas metrik. "
@@ -1053,7 +1137,7 @@ elif page == PAGES[2]:
             st.write("")
             with st.expander("📋 Lihat tabel detail & unduh"):
                 st.dataframe(
-                    recs.style.format({"Support": "{:.2%}", "Confidence": "{:.2%}", "Lift": "{:.2f}"}),
+                    recs.style.format({"Support": "{:.2%}", "Confidence": "{:.2%}", "Lift": "{:.2f}"}, na_rep="—"),
                     width="stretch", hide_index=True,
                 )
                 st.download_button(
